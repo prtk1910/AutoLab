@@ -4,8 +4,6 @@ A smarter auto mode for Sony cameras with PlayMemories Camera Apps (PMCA). Say w
 
 Package `org.openpmca.autolab` · version 0.1.0 · Android API 10.
 
-**Not yet run on a camera.** The host tests pass and the APK builds and verifies; that is all.
-
 ![Goals](docs/goals.png)
 ![Coach](docs/coach.png)
 
