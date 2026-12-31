@@ -209,7 +209,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (repeat) break;
                 if (shooting && "kids".equals(auto.plan.goal.id)) {
                     if (!exposing && !halfHeld && !rig.assisting()) {
-                        auto.toast(rig.assist(), now);
+                        auto.toast("Searching", now);
                         rig.probePreview(auto, view);
                     }
                 } else auto.enter(now);

@@ -164,66 +164,112 @@ final class CameraRig {
     }
 
     private String previousArea;
+    private Pair<?, ?> previousPoint;
+    private Auto active;
     private int probe;
+    private boolean awaiting;
 
-    boolean assisting() { return previousArea != null; }
+    boolean assisting() { return active != null; }
 
-    String assist() {
+    private String aim(Pair<Integer,Integer> point) {
         Object old = sony.read("getFocusAreaMode", null);
         Object modes = sony.read("getSupportedFocusAreaModes", null);
-        if (!(old instanceof String) || !(modes instanceof List)) return "No area API";
-        List<?> available = (List<?>) modes;
-        String target = available.contains("center-spot") ? "center-spot" : "center";
-        if (!available.contains(target) || !available.contains(old)) return "No center AF";
+        Object prior = sony.read("getFocusPoint", null);
+        if (!(old instanceof String) || !(modes instanceof List)
+                || !((List<?>) modes).contains("flex-spot")) return "No flex spot";
+        if (!(prior instanceof Pair)) return "No point API";
         previousArea = (String) old;
+        previousPoint = (Pair<?, ?>) prior;
         try {
-            sony.modify("setFocusAreaMode", target);
-            if (target.equals(sony.read("getFocusAreaMode", null))) {
+            sony.modify("setFocusAreaMode", "flex-spot", "setFocusPoint", point);
+            if ("flex-spot".equals(sony.read("getFocusAreaMode", null))
+                    && point.equals(sony.read("getFocusPoint", null))) {
                 sony.camera.autoFocus(null);
-                return "center".equals(target) ? "Center AF" : "Center spot";
+                return "AF requested";
             }
-        } catch (RuntimeException e) { Log.w(TAG, "center AF", e); }
-        endAssist(false);
-        return "AF unavailable";
+        } catch (RuntimeException e) { Log.w(TAG, "eye AF", e); }
+        restoreArea();
+        return "Point refused";
+    }
+
+    private void restoreArea() {
+        if (previousArea == null) return;
+        try { sony.modify("setFocusPoint", previousPoint, "setFocusAreaMode", previousArea); }
+        catch (RuntimeException e) { Log.w(TAG, "restore area", e); }
+        previousArea = null;
     }
 
     void endAssist(boolean halfHeld) {
         if (!assisting()) return;
-        String old = previousArea;
-        previousArea = null;
+        probe++;
+        active.eyeX = -1;
+        active = null;
         if (!isOpen()) return;
-        sony.unfocus();
-        try { sony.modify("setFocusAreaMode", old); }
-        catch (RuntimeException e) { Log.w(TAG, "restore area", e); }
+        if (awaiting) {
+            try { sony.camera.setOneShotPreviewCallback(null); } catch (RuntimeException ignored) {}
+            awaiting = false;
+        }
+        if (previousArea != null) {
+            sony.unfocus();
+            restoreArea();
+        }
         if (halfHeld) focus();
     }
 
-    // A single frame tests whether this body exposes pixels through the normal camera.
     void probePreview(final Auto ui, final android.view.View view) {
         final int id = ++probe;
+        active = ui;
         final Camera source = sony.camera;
         class Result implements Camera.PreviewCallback, Runnable {
-            private void show(String message) {
-                if (probe != id || source != sony.camera) return;
-                probe++;
-                main.removeCallbacks(this);
+            boolean valid() { return probe == id && source == sony.camera; }
+            void show(String message) {
                 ui.toast(message, SystemClock.uptimeMillis());
                 view.invalidate();
             }
-            public void onPreviewFrame(byte[] data, Camera camera) {
-                final boolean received = data != null && data.length > 0;
+            public void onPreviewFrame(final byte[] data, Camera camera) {
+                if (!valid() || !awaiting) return;
+                awaiting = false;
                 main.removeCallbacks(this);
-                main.postDelayed(new Runnable() {
-                    public void run() { show(received ? "Frame received" : "Empty frame"); }
-                }, 950);
+                try {
+                    Camera.Parameters params = source.getParameters();
+                    final Camera.Size size = params.getPreviewSize();
+                    final int format = params.getPreviewFormat();
+                    final int stride = format == 20 ? 2 : 1;
+                    if (format != 17 && format != 16 && format != 20 && format != 842094169) {
+                        show("Format " + format);
+                        return;
+                    }
+                    if (size == null || data == null || data.length < size.width*size.height*stride) {
+                        show("Bad frame");
+                        return;
+                    }
+                    new Thread(new Runnable() {
+                        public void run() {
+                            final Pupil hit = Pupil.find(data, size.width, size.height, stride, 0);
+                            main.post(new Runnable() {
+                                public void run() {
+                                    if (!valid()) return;
+                                    if (hit == null) { show("No pupil"); return; }
+                                    ui.eyeX = (hit.x + .5f) / size.width;
+                                    ui.eyeY = (hit.y + .5f) / size.height;
+                                    // Hypothesis for body testing: normalized, uncropped preview coordinates.
+                                    show(aim(new Pair<Integer,Integer>(Math.round(2000*ui.eyeX)-1000,
+                                            Math.round(2000*ui.eyeY)-1000)));
+                                }
+                            });
+                        }
+                    }, "Pupil").start();
+                } catch (RuntimeException e) { show("Frame error"); }
             }
             public void run() {
-                if (probe != id || source != sony.camera) return;
+                if (!valid() || !awaiting) return;
+                awaiting = false;
                 try { source.setOneShotPreviewCallback(null); } catch (RuntimeException ignored) {}
                 show("No frame");
             }
         }
         Result result = new Result();
+        awaiting = true;
         try {
             source.setOneShotPreviewCallback(result);
             main.postDelayed(result, 1500);

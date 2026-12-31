@@ -131,6 +131,12 @@ final class Sony {
     }
 
     private static boolean apply(Object modifier, String name, Object value) throws Exception {
+        if ("setFocusPoint".equals(name) && value instanceof android.util.Pair) {
+            android.util.Pair<?, ?> point = (android.util.Pair<?, ?>) value;
+            modifier.getClass().getMethod(name, int.class, int.class)
+                    .invoke(modifier, point.first, point.second);
+            return true;
+        }
         for (Method m : modifier.getClass().getMethods()) {
             if (!m.getName().equals(name) || m.getParameterTypes().length != 1) continue;
             Class<?> type = m.getParameterTypes()[0];

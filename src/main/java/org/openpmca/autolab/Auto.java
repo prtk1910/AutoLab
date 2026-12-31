@@ -31,6 +31,7 @@ final class Auto {
     Coach.Hint hint;
     boolean why;
     String error;
+    float eyeX = -1, eyeY;
     int width = 854;
 
     private float scroll;
@@ -207,6 +208,13 @@ final class Auto {
         reading(c, x, base, "BRIGHTNESS", Exposure.ev(ev), ev != 0);
         dial(c, width - 22, base - 6, g);
 
+        if ("kids".equals(g.id) && eyeX >= 0) {
+            x = eyeX * width; float y = eyeY * H;
+            for (int sign = -1; sign <= 1; sign += 2) {
+                ink.fill(c, x-14, y+sign*14-1, x+14, y+sign*14+1, 0xffffc65c);
+                ink.fill(c, x+sign*14-1, y-14, x+sign*14+1, y+14, 0xffffc65c);
+            }
+        }
         moving |= toast(c, now);
         moving |= whyPanel(c, now);
 

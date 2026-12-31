@@ -1,12 +1,16 @@
-# AutoLab Eye Test
+# AutoLab Eye Test 0.2
 
-Experimental A7R II sideload, package `org.openpmca.eyeassist`. Build with `python3 build.py` and install `build/eyeassist-0.1.0.apk` via PMCA. No firmware changes. Untested on hardware.
+Experimental single-shot guided pupil AF for the A7R II. Build with `python3 build.py` and install `build/eyeassist-0.2.0.apk` through PMCA. Separate package `org.openpmca.eyeassist`. No firmware changes.
 
-In Kids & Pets, aim at the eye and hold Centre before touching the shutter. This replaces Why in that goal. Center spot or Center AF means the area setting read back correctly and AF was requested. It does not confirm focus. Release Centre to request the prior area again. Test first without shooting against two objects at different distances.
+In Kids & Pets, frame a large, well-lit eye near the center, then hold Centre before touching the shutter. This replaces Why for this goal. The app requests one preview and searches the central square (40% of the shorter dimension) for a dark pupil surrounded by lighter detail. It can mistake markings for pupils and cannot identify species or track movement. Release and press again to rescan.
 
-A second message tests Android one-shot preview delivery independently of AF. Frame received means nonempty bytes arrived, with no validation of image content. No frame means an error or 1.5 second timeout. No images are saved by the probe. Automatic eye recognition and tracking are not implemented.
+The amber square shows the candidate. AF requested means the flexible point read back and the AF call returned. Verify actual sharpness and placement before shooting. The assumed Sony coordinate range of -1000 to 1000 and preview alignment need camera testing. Release Centre to request restoration of the earlier point and area. Check settings after testing.
 
-## Original upstream instructions
+No frame means preview callback error or 1.5 second timeout. Format, Bad frame or Frame error indicates an unusable preview. No pupil means no confident candidate. No flex spot, No point API or Point refused indicate a focus control issue. Preview bytes are processed locally and discarded.
+
+## Upstream documentation (original AutoLab)
+
+
 
 # AutoLab
 
