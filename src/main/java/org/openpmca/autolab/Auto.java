@@ -288,7 +288,7 @@ final class Auto {
         float a = Math.min(in, outk);
         float s = 0.9f + 0.1f * in;
         c.save();
-        c.translate(width / 2f, H / 2f - 20);
+        c.translate(width / 2f, plan != null && "kids".equals(plan.goal.id) ? 110 : H / 2f - 20);
         c.scale(s, s);
         float w = ink.width(toast, 44, Ink.BOLD) + 56;
         ink.round(c, -w / 2, -42, w / 2, 26, 22, Ink.alpha(0xd90b0e13, a));

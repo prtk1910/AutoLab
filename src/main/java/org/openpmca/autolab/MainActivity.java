@@ -24,7 +24,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private CameraRig rig;
     private View view;
     private SurfaceView live;
-    private boolean surfaceReady, shutterHeld;
+    private boolean surfaceReady, shutterHeld, halfHeld;
     private long exposingSince;
     private float aspect, crop;
     private int screen = Auto.PICK;
@@ -61,6 +61,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     protected void onPause() {
         main.removeCallbacksAndMessages(null);
+        halfHeld = false;
+        rig.endAssist(false);
         rig.close();
         screen = Auto.PICK;
         super.onPause();
@@ -203,11 +205,22 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     auto.toast(Exposure.ev(auto.ev), now);
                 }
                 break;
-            case Sony.CENTRE: if (!repeat) auto.enter(now); break;
-            case Sony.MENU: case Sony.SK1: case Sony.TRASH: case Sony.SK2:
-                if (!repeat && !exposing && !auto.back(now)) finish();
+            case Sony.CENTRE:
+                if (repeat) break;
+                if (shooting && "kids".equals(auto.plan.goal.id)) {
+                    if (!exposing && !halfHeld && !rig.assisting()) {
+                        auto.toast(rig.assist(), now);
+                        rig.probePreview(auto, view);
+                    }
+                } else auto.enter(now);
                 break;
-            case Sony.HALF: if (shooting && !repeat) rig.focus(); break;
+            case Sony.MENU: case Sony.SK1: case Sony.TRASH: case Sony.SK2:
+                if (!repeat && !exposing) {
+                    rig.endAssist(halfHeld);
+                    if (!auto.back(now)) finish();
+                }
+                break;
+            case Sony.HALF: if (shooting && !repeat) { halfHeld = true; if (!rig.assisting()) rig.focus(); } break;
             case Sony.FULL:
                 if (shooting && !repeat && !exposing) {
                     shutterHeld = true;
@@ -231,12 +244,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         int code = event.getScanCode();
         switch (code) {
-            case Sony.HALF: if (auto.screen == Auto.SHOOT && rig.isOpen()) rig.unfocus(); return true;
+            case Sony.CENTRE: rig.endAssist(halfHeld); return true;
+            case Sony.HALF:
+                halfHeld = false;
+                if (auto.screen == Auto.SHOOT && rig.isOpen() && !rig.assisting()) rig.unfocus();
+                return true;
             case Sony.FULL:
                 if (shutterHeld && rig.isOpen()) rig.shutterDone();
                 shutterHeld = false;
                 return true;
-            case Sony.LEFT: case Sony.RIGHT: case Sony.UP: case Sony.DOWN: case Sony.CENTRE: case Sony.MENU:
+            case Sony.LEFT: case Sony.RIGHT: case Sony.UP: case Sony.DOWN: case Sony.MENU:
             case Sony.SK1: case Sony.TRASH: case Sony.SK2: case Sony.PLAY:
                 return true;
             default: return Sony.dial(code) != 0 || super.onKeyUp(keyCode, event);

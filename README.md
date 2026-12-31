@@ -1,3 +1,13 @@
+# AutoLab Eye Test
+
+Experimental A7R II sideload, package `org.openpmca.eyeassist`. Build with `python3 build.py` and install `build/eyeassist-0.1.0.apk` via PMCA. No firmware changes. Untested on hardware.
+
+In Kids & Pets, aim at the eye and hold Centre before touching the shutter. This replaces Why in that goal. Center spot or Center AF means the area setting read back correctly and AF was requested. It does not confirm focus. Release Centre to request the prior area again. Test first without shooting against two objects at different distances.
+
+A second message tests Android one-shot preview delivery independently of AF. Frame received means nonempty bytes arrived, with no validation of image content. No frame means an error or 1.5 second timeout. No images are saved by the probe. Automatic eye recognition and tracking are not implemented.
+
+## Original upstream instructions
+
 # AutoLab
 
 A smarter auto mode for Sony cameras with PlayMemories Camera Apps (PMCA). Say what you are shooting, and AutoLab sets the camera the way a photographer would, then coaches you while you shoot. Installs with [Sony Open PMCA](https://github.com/OpenPMCA/Sony-Open-PMCA).

@@ -163,6 +163,73 @@ final class CameraRig {
         return new int[]{p.getMinExposureCompensation(), p.getMaxExposureCompensation(), p.getExposureCompensation()};
     }
 
+    private String previousArea;
+    private int probe;
+
+    boolean assisting() { return previousArea != null; }
+
+    String assist() {
+        Object old = sony.read("getFocusAreaMode", null);
+        Object modes = sony.read("getSupportedFocusAreaModes", null);
+        if (!(old instanceof String) || !(modes instanceof List)) return "No area API";
+        List<?> available = (List<?>) modes;
+        String target = available.contains("center-spot") ? "center-spot" : "center";
+        if (!available.contains(target) || !available.contains(old)) return "No center AF";
+        previousArea = (String) old;
+        try {
+            sony.modify("setFocusAreaMode", target);
+            if (target.equals(sony.read("getFocusAreaMode", null))) {
+                sony.camera.autoFocus(null);
+                return "center".equals(target) ? "Center AF" : "Center spot";
+            }
+        } catch (RuntimeException e) { Log.w(TAG, "center AF", e); }
+        endAssist(false);
+        return "AF unavailable";
+    }
+
+    void endAssist(boolean halfHeld) {
+        if (!assisting()) return;
+        String old = previousArea;
+        previousArea = null;
+        if (!isOpen()) return;
+        sony.unfocus();
+        try { sony.modify("setFocusAreaMode", old); }
+        catch (RuntimeException e) { Log.w(TAG, "restore area", e); }
+        if (halfHeld) focus();
+    }
+
+    // A single frame tests whether this body exposes pixels through the normal camera.
+    void probePreview(final Auto ui, final android.view.View view) {
+        final int id = ++probe;
+        final Camera source = sony.camera;
+        class Result implements Camera.PreviewCallback, Runnable {
+            private void show(String message) {
+                if (probe != id || source != sony.camera) return;
+                probe++;
+                main.removeCallbacks(this);
+                ui.toast(message, SystemClock.uptimeMillis());
+                view.invalidate();
+            }
+            public void onPreviewFrame(byte[] data, Camera camera) {
+                final boolean received = data != null && data.length > 0;
+                main.removeCallbacks(this);
+                main.postDelayed(new Runnable() {
+                    public void run() { show(received ? "Frame received" : "Empty frame"); }
+                }, 950);
+            }
+            public void run() {
+                if (probe != id || source != sony.camera) return;
+                try { source.setOneShotPreviewCallback(null); } catch (RuntimeException ignored) {}
+                show("No frame");
+            }
+        }
+        Result result = new Result();
+        try {
+            source.setOneShotPreviewCallback(result);
+            main.postDelayed(result, 1500);
+        } catch (RuntimeException e) { result.run(); }
+    }
+
     void focus() { sony.focus(); }
     void unfocus() { sony.unfocus(); }
     boolean shoot() { return sony.shoot(); }
